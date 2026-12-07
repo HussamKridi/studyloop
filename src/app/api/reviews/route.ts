@@ -1,3 +1,4 @@
+import { orderedDocs } from "@/lib/server/query";
 import { FieldValue } from "firebase-admin/firestore";
 import { adminDb } from "@/lib/firebase/admin";
 import { ApiError, handle, notify, readJson, requireUser } from "@/lib/server/api";
@@ -52,9 +53,9 @@ export const GET = handle(async (req) => {
   const user = await requireUser(req, { allowSuspended: true });
   const db = adminDb();
   const [received, given] = await Promise.all([
-    db.collection("reviews").where("sellerId", "==", user.uid).orderBy("createdAt", "desc").limit(100).get(),
-    db.collection("reviews").where("buyerId", "==", user.uid).orderBy("createdAt", "desc").limit(100).get(),
+    orderedDocs(db.collection("reviews").where("sellerId", "==", user.uid), "createdAt", "desc", 100),
+    orderedDocs(db.collection("reviews").where("buyerId", "==", user.uid), "createdAt", "desc", 100),
   ]);
-  const map = (s: FirebaseFirestore.QuerySnapshot) => s.docs.map((d) => plain<Review>({ id: d.id, ...d.data() }));
+  const map = (docs: FirebaseFirestore.QueryDocumentSnapshot[]) => docs.map((d) => plain<Review>({ id: d.id, ...d.data() }));
   return { received: map(received), given: map(given) };
 });

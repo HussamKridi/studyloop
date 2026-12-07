@@ -1,3 +1,4 @@
+import { orderedDocs } from "@/lib/server/query";
 import { FieldValue } from "firebase-admin/firestore";
 import { z } from "zod";
 import { adminDb } from "@/lib/firebase/admin";
@@ -7,7 +8,7 @@ import { plain } from "@/lib/server/serialize";
 export const GET = handle(async (req) => {
   await requireAdmin(req);
   const status = new URL(req.url).searchParams.get("status") ?? "open";
-  const snap = await adminDb().collection("reports").where("status", "==", status).orderBy("createdAt", "desc").limit(200).get();
+  const snap = { docs: await orderedDocs(adminDb().collection("reports").where("status", "==", status), "createdAt", "desc", 200) };
   return { reports: snap.docs.map((d) => plain({ id: d.id, ...d.data() })) };
 });
 

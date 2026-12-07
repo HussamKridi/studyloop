@@ -1,3 +1,4 @@
+import { orderedDocs } from "@/lib/server/query";
 import "server-only";
 import { cache } from "react";
 import { adminDb, isAdminConfigured, isDemoMode } from "@/lib/firebase/admin";
@@ -15,8 +16,8 @@ export const backendMode = (): BackendMode =>
 
 export const getCategories = cache(async (): Promise<CategoryDef[]> => {
   if (backendMode() !== "firebase") return DEFAULT_CATEGORIES;
-  const snap = await adminDb().collection("categories").orderBy("order").get();
-  if (snap.empty) return DEFAULT_CATEGORIES;
+  const snap = { docs: await orderedDocs(adminDb().collection("categories"), "order", "asc", 500) };
+  if ((snap.docs.length === 0)) return DEFAULT_CATEGORIES;
   return snap.docs
     .map((d) => plain<CategoryDef>({ id: d.id, ...d.data() }))
     .filter((c) => c.active !== false);
@@ -35,7 +36,7 @@ async function fetchCandidates(f: ProductFilters): Promise<Product[]> {
   let q: FirebaseFirestore.Query = adminDb().collection("products").where("status", "==", "active");
   if (f.category) q = q.where("categoryId", "==", f.category);
   if (f.type) q = q.where("isNew", "==", f.type === "nuevo");
-  const snap = await q.orderBy("createdAt", "desc").limit(CANDIDATE_LIMIT).get();
+  const snap = { docs: await orderedDocs(q, "createdAt", "desc", CANDIDATE_LIMIT) };
   return snap.docs.map((d) => plain<Product>({ id: d.id, ...d.data() }));
 }
 
@@ -137,20 +138,14 @@ export const getProfileByUsername = cache(async (username: string): Promise<Publ
   if (mode === "demo") return SAMPLE_USERS.find((u) => u.username === username) ?? null;
   if (mode === "unconfigured") return null;
   const snap = await adminDb().collection("users").where("username", "==", username).limit(1).get();
-  return snap.empty ? null : docData<PublicProfile>(snap.docs[0]);
+  return (snap.docs.length === 0) ? null : docData<PublicProfile>(snap.docs[0]);
 });
 
 export async function getSellerProducts(uid: string): Promise<Product[]> {
   const mode = backendMode();
   if (mode === "demo") return SAMPLE_PRODUCTS.filter((p) => p.sellerId === uid);
   if (mode === "unconfigured") return [];
-  const snap = await adminDb()
-    .collection("products")
-    .where("sellerId", "==", uid)
-    .where("status", "==", "active")
-    .orderBy("createdAt", "desc")
-    .limit(60)
-    .get();
+  const snap = { docs: await orderedDocs(adminDb().collection("products").where("sellerId", "==", uid).where("status", "==", "active"), "createdAt", "desc", 60) };
   return snap.docs.map((d) => plain<Product>({ id: d.id, ...d.data() }));
 }
 
@@ -158,11 +153,6 @@ export async function getSellerReviews(uid: string): Promise<Review[]> {
   const mode = backendMode();
   if (mode === "demo") return SAMPLE_REVIEWS.filter((r) => r.sellerId === uid);
   if (mode === "unconfigured") return [];
-  const snap = await adminDb()
-    .collection("reviews")
-    .where("sellerId", "==", uid)
-    .orderBy("createdAt", "desc")
-    .limit(30)
-    .get();
+  const snap = { docs: await orderedDocs(adminDb().collection("reviews").where("sellerId", "==", uid), "createdAt", "desc", 30) };
   return snap.docs.map((d) => plain<Review>({ id: d.id, ...d.data() }));
 }

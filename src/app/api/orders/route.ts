@@ -1,3 +1,4 @@
+import { orderedDocs } from "@/lib/server/query";
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import { adminDb } from "@/lib/firebase/admin";
 import { ApiError, handle, notify, readJson, requireUser } from "@/lib/server/api";
@@ -110,6 +111,6 @@ export const POST = handle(async (req) => {
 export const GET = handle(async (req) => {
   const user = await requireUser(req, { allowSuspended: true });
   const role = new URL(req.url).searchParams.get("role") === "seller" ? "sellerId" : "buyerId";
-  const snap = await adminDb().collection("orders").where(role, "==", user.uid).orderBy("createdAt", "desc").limit(100).get();
+  const snap = { docs: await orderedDocs(adminDb().collection("orders").where(role, "==", user.uid), "createdAt", "desc", 100) };
   return { orders: snap.docs.map((d) => plain<Order>({ id: d.id, ...d.data() })) };
 });

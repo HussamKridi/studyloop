@@ -1,3 +1,4 @@
+import { orderedDocs } from "@/lib/server/query";
 import { FieldValue } from "firebase-admin/firestore";
 import { z } from "zod";
 import { adminDb } from "@/lib/firebase/admin";
@@ -10,7 +11,7 @@ export const GET = handle(async (req) => {
   const status = new URL(req.url).searchParams.get("status");
   let q: FirebaseFirestore.Query = adminDb().collection("products");
   if (status) q = q.where("status", "==", status);
-  const snap = await q.orderBy("createdAt", "desc").limit(300).get();
+  const snap = { docs: await orderedDocs(q, "createdAt", "desc", 300) };
   return { products: snap.docs.map((d) => plain<Product>({ id: d.id, ...d.data() })) };
 });
 

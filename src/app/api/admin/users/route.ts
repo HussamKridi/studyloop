@@ -1,3 +1,4 @@
+import { orderedDocs } from "@/lib/server/query";
 import { FieldValue } from "firebase-admin/firestore";
 import { z } from "zod";
 import { adminAuth, adminDb } from "@/lib/firebase/admin";
@@ -8,7 +9,7 @@ import type { PublicProfile } from "@/lib/types";
 export const GET = handle(async (req) => {
   await requireAdmin(req);
   const q = new URL(req.url).searchParams.get("q")?.toLowerCase().trim();
-  const snap = await adminDb().collection("users").orderBy("createdAt", "desc").limit(300).get();
+  const snap = { docs: await orderedDocs(adminDb().collection("users"), "createdAt", "desc", 300) };
   let users = snap.docs.map((d) => plain<PublicProfile>({ uid: d.id, ...d.data() }));
   if (q) users = users.filter((u) => u.username?.includes(q) || u.displayName?.toLowerCase().includes(q));
   return { users };

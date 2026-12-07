@@ -1,3 +1,4 @@
+import { orderedDocs } from "@/lib/server/query";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { DEFAULT_CATEGORIES } from "@/lib/constants";
@@ -18,8 +19,8 @@ const category = z.object({
 
 export const GET = handle(async (req) => {
   await requireAdmin(req);
-  const snap = await adminDb().collection("categories").orderBy("order").get();
-  return { categories: snap.empty ? DEFAULT_CATEGORIES : snap.docs.map((d) => plain({ id: d.id, ...d.data() })), seeded: !snap.empty };
+  const snap = { docs: await orderedDocs(adminDb().collection("categories"), "order", "asc", 500) };
+  return { categories: (snap.docs.length === 0) ? DEFAULT_CATEGORIES : snap.docs.map((d) => plain({ id: d.id, ...d.data() })), seeded: !(snap.docs.length === 0) };
 });
 
 /** Create or replace a category. */
